@@ -1,0 +1,17 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*" = ["F403", "F405"]
+"config/settings/test.py" = ["S105"]
+"tests/*" = ["S101", "S105", "S106"]
+"apps/reports/management/commands/seed_demo.py" = ["S311"]
+"**/migrations/*" = ["E501", "I001"]

@@ -1,0 +1,54 @@
+x-server: &server
+  build: .
+  environment: &environment
+    DJANGO_SETTINGS_MODULE: config.settings.dev
+    DATABASE_URL: postgis://balagh:balagh@db:5432/balagh
+    CACHE_URL: redis://redis:6379/0
+  volumes:
+    - .:/app
+  user: root
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: balagh
+      POSTGRES_PASSWORD: balagh
+      POSTGRES_DB: balagh
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U balagh -d balagh"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  server:
+    <<: *server
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health/')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  scheduler:
+    <<: *server
+    command: sh -c "while true; do python manage.py escalate_overdue; sleep 300; done"
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  database:

@@ -1,0 +1,3032 @@
+openapi: 3.0.3
+info:
+  title: Balagh API
+  version: 1.0.0
+  description: Citizen reporting platform for damaged roads, incidents and emergencies.
+    Citizens report from the mobile app, operators triage from the web interface and
+    field teams resolve reports with photo evidence.
+paths:
+  /api/v1/auth/code/request/:
+    post:
+      operationId: auth_code_request_create
+      description: The response is the same whether or not the phone number has an
+        account.
+      summary: Send a sign-in code by SMS
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodeRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Too many codes requested
+  /api/v1/auth/code/verify/:
+    post:
+      operationId: auth_code_verify_create
+      description: Creates a citizen account on the first sign-in.
+      summary: Sign in with an SMS code
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodeVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodeVerifyRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSession'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Reserved for operators and chiefs.
+      summary: Sign in to the web interface
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Revokes the refresh token.
+      summary: Sign out
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      summary: Renew an access token
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/categories/:
+    get:
+      operationId: categories_list
+      summary: List report categories
+      parameters:
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - emergency
+          - incident
+          - road
+        description: |-
+          * `road` - Road damage
+          * `incident` - Incident
+          * `emergency` - Emergency
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+          description: ''
+    post:
+      operationId: categories_create
+      summary: Create a category
+      tags:
+      - Categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/v1/categories/{code}/:
+    get:
+      operationId: categories_retrieve
+      summary: Get a category
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Categories
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: categories_partial_update
+      summary: Update or disable a category
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/v1/me/:
+    get:
+      operationId: me_retrieve
+      summary: Get my profile
+      tags:
+      - Profile
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: me_partial_update
+      summary: Update my profile
+      tags:
+      - Profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: notifications_list
+      summary: List my notifications
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - critical_report
+          - overdue_report
+          - proof_submitted
+          - report_assigned
+          - report_rejected
+          - report_resolved
+          - report_started
+          - report_verified
+          - team_assignment
+          - work_returned
+        description: |-
+          * `report_verified` - Report verified
+          * `report_rejected` - Report rejected
+          * `report_assigned` - Report assigned
+          * `report_started` - Work started
+          * `report_resolved` - Report resolved
+          * `team_assignment` - New assignment for the team
+          * `work_returned` - Work returned to the team
+          * `proof_submitted` - Proof submitted
+          * `critical_report` - Critical report
+          * `overdue_report` - Overdue report
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: unread
+        schema:
+          type: boolean
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: notifications_read_create
+      summary: Mark a notification as read
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: notifications_read_all_create
+      summary: Mark all my notifications as read
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: notifications_unread_count_retrieve
+      summary: Count my unread notifications
+      tags:
+      - Notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+  /api/v1/reports/:
+    get:
+      operationId: reports_list
+      description: Citizens see their own reports, agents also see the reports assigned
+        to their teams, operators and chiefs see everything.
+      summary: List reports
+      parameters:
+      - in: query
+        name: bbox
+        schema:
+          type: string
+        description: west,south,east,north
+      - in: query
+        name: category
+        schema:
+          type: array
+          items:
+            type: string
+        explode: true
+        style: form
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - emergency
+          - incident
+          - road
+        description: |-
+          * `road` - Road damage
+          * `incident` - Incident
+          * `emergency` - Emergency
+      - in: query
+        name: is_duplicate
+        schema:
+          type: boolean
+      - in: query
+        name: is_open
+        schema:
+          type: boolean
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - critical
+            - high
+            - low
+            - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+        explode: true
+        style: form
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - assigned
+            - closed
+            - in_progress
+            - rejected
+            - resolved
+            - submitted
+            - verified
+        description: |-
+          * `submitted` - Submitted
+          * `verified` - Verified
+          * `assigned` - Assigned
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `rejected` - Rejected
+        explode: true
+        style: form
+      - in: query
+        name: team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReportList'
+          description: ''
+    post:
+      operationId: reports_create
+      description: If an open report of the same category exists nearby, the new report
+        is grouped with it and `duplicate_of` holds the main report. Sending the same
+        `client_ref` twice returns the first report with status 200.
+      summary: Submit a report
+      tags:
+      - Reports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportCreateRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+  /api/v1/reports/{id}/:
+    get:
+      operationId: reports_retrieve
+      summary: Get a report with its photos and timeline
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+  /api/v1/reports/{id}/assign/:
+    post:
+      operationId: reports_assign_create
+      description: Operators and chiefs. Also used to move a report to another team.
+      summary: Assign a report to a team
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/close/:
+    post:
+      operationId: reports_close_create
+      description: Operators and chiefs.
+      summary: Approve the evidence and close a report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/confirm/:
+    post:
+      operationId: reports_confirm_create
+      summary: Confirm that a reported problem exists
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResult'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+    delete:
+      operationId: reports_confirm_destroy
+      summary: Withdraw my confirmation
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResult'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/merge/:
+    post:
+      operationId: reports_merge_create
+      description: Operators and chiefs.
+      summary: Group a report with a main report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/reject/:
+    post:
+      operationId: reports_reject_create
+      description: Operators and chiefs. Grouped reports are released and return to
+        triage.
+      summary: Reject a report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/resolve/:
+    post:
+      operationId: reports_resolve_create
+      description: Members of the assigned team.
+      summary: Resolve a report with photo evidence
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResolveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/send-back/:
+    post:
+      operationId: reports_send_back_create
+      description: Operators and chiefs, when the evidence is not sufficient.
+      summary: Send a resolved report back to the team
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/split/:
+    post:
+      operationId: reports_split_create
+      description: Operators and chiefs.
+      summary: Separate a report from its main report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/start/:
+    post:
+      operationId: reports_start_create
+      description: Members of the assigned team.
+      summary: Start the work
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/{id}/verify/:
+    post:
+      operationId: reports_verify_create
+      description: Operators and chiefs.
+      summary: Verify a report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this report.
+        required: true
+      tags:
+      - Workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Not possible in the current state
+  /api/v1/reports/map/:
+    get:
+      operationId: reports_map_list
+      description: Main reports only, most urgent first, up to 2000.
+      summary: Get reports as GeoJSON
+      parameters:
+      - in: query
+        name: bbox
+        schema:
+          type: string
+        description: west,south,east,north
+      - in: query
+        name: category
+        schema:
+          type: array
+          items:
+            type: string
+        explode: true
+        style: form
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - emergency
+          - incident
+          - road
+        description: |-
+          * `road` - Road damage
+          * `incident` - Incident
+          * `emergency` - Emergency
+      - in: query
+        name: is_duplicate
+        schema:
+          type: boolean
+      - in: query
+        name: is_open
+        schema:
+          type: boolean
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - in: query
+        name: priority
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - critical
+            - high
+            - low
+            - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+        explode: true
+        style: form
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - assigned
+            - closed
+            - in_progress
+            - rejected
+            - resolved
+            - submitted
+            - verified
+        description: |-
+          * `submitted` - Submitted
+          * `verified` - Verified
+          * `assigned` - Assigned
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `rejected` - Rejected
+        explode: true
+        style: form
+      - in: query
+        name: team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportFeatureList'
+          description: ''
+  /api/v1/reports/nearby/:
+    get:
+      operationId: reports_nearby_list
+      description: Lets the app offer to confirm an existing report before creating
+        a new one.
+      summary: Find open reports around a position
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: latitude
+        schema:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        required: true
+      - in: query
+        name: longitude
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        required: true
+      - in: query
+        name: radius
+        schema:
+          type: integer
+          maximum: 5000
+          minimum: 10
+          default: 500
+      tags:
+      - Reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NearbyReport'
+          description: ''
+  /api/v1/staff/:
+    get:
+      operationId: staff_list
+      summary: List staff accounts
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - agent
+          - chief
+          - citizen
+          - operator
+        description: |-
+          * `citizen` - Citizen
+          * `agent` - Field agent
+          * `operator` - Operator
+          * `chief` - Chief
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffList'
+          description: ''
+    post:
+      operationId: staff_create
+      summary: Create a staff account
+      tags:
+      - Staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+          description: ''
+  /api/v1/staff/{id}/:
+    get:
+      operationId: staff_retrieve
+      summary: Get a staff account
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - Staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+          description: ''
+    patch:
+      operationId: staff_partial_update
+      summary: Update or disable a staff account
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - Staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+          description: ''
+  /api/v1/stats/hotspots/:
+    get:
+      operationId: stats_hotspots_list
+      summary: Get the areas with the most reports
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: cell
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 100
+          default: 500
+        description: Cell size in metres
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: minimum
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 2
+        description: Minimum number of reports
+      tags:
+      - Statistics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Hotspot'
+          description: ''
+  /api/v1/stats/overview/:
+    get:
+      operationId: stats_overview_retrieve
+      summary: Get the main indicators
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      tags:
+      - Statistics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+          description: ''
+  /api/v1/stats/trends/:
+    get:
+      operationId: stats_trends_list
+      description: Covers the last 30 days by default and 366 days at most.
+      summary: Get daily created and resolved reports
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      tags:
+      - Statistics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Trend'
+          description: ''
+  /api/v1/teams/:
+    get:
+      operationId: teams_list
+      summary: List teams and their workload
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Teams
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTeamList'
+          description: ''
+    post:
+      operationId: teams_create
+      summary: Create a team
+      tags:
+      - Teams
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TeamRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+          description: ''
+  /api/v1/teams/{id}/:
+    get:
+      operationId: teams_retrieve
+      summary: Get a team
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this team.
+        required: true
+      tags:
+      - Teams
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+          description: ''
+    patch:
+      operationId: teams_partial_update
+      summary: Update a team or its members
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this team.
+        required: true
+      tags:
+      - Teams
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTeamRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTeamRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTeamRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+          description: ''
+components:
+  schemas:
+    AssignRequest:
+      type: object
+      properties:
+        team:
+          type: string
+          format: uuid
+        instructions:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - team
+    Assignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        team:
+          type: string
+          format: uuid
+          readOnly: true
+        team_name:
+          type: string
+          readOnly: true
+        instructions:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - instructions
+      - team
+      - team_name
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        group:
+          $ref: '#/components/schemas/CategoryGroupEnum'
+        name_fr:
+          type: string
+          maxLength: 80
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        severity:
+          type: integer
+          maximum: 5
+          minimum: 1
+        response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        duplicate_radius:
+          type: integer
+          maximum: 1000
+          minimum: 0
+          description: Distance in metres
+        emergency_phone:
+          type: string
+          maxLength: 20
+        is_active:
+          type: boolean
+      required:
+      - code
+      - group
+      - id
+      - name_ar
+      - name_en
+      - name_fr
+      - response_hours
+      - severity
+    CategoryCount:
+      type: object
+      properties:
+        code:
+          type: string
+        name_fr:
+          type: string
+        name_ar:
+          type: string
+        name_en:
+          type: string
+        total:
+          type: integer
+        open:
+          type: integer
+      required:
+      - code
+      - name_ar
+      - name_en
+      - name_fr
+      - open
+      - total
+    CategoryGroupEnum:
+      enum:
+      - road
+      - incident
+      - emergency
+      type: string
+      description: |-
+        * `road` - Road damage
+        * `incident` - Incident
+        * `emergency` - Emergency
+    CategoryRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        group:
+          $ref: '#/components/schemas/CategoryGroupEnum'
+        name_fr:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name_ar:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name_en:
+          type: string
+          minLength: 1
+          maxLength: 80
+        severity:
+          type: integer
+          maximum: 5
+          minimum: 1
+        response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        duplicate_radius:
+          type: integer
+          maximum: 1000
+          minimum: 0
+          description: Distance in metres
+        emergency_phone:
+          type: string
+          maxLength: 20
+        is_active:
+          type: boolean
+      required:
+      - code
+      - group
+      - name_ar
+      - name_en
+      - name_fr
+      - response_hours
+      - severity
+    CategorySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        group:
+          $ref: '#/components/schemas/CategoryGroupEnum'
+        name_fr:
+          type: string
+          maxLength: 80
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+      required:
+      - code
+      - group
+      - id
+      - name_ar
+      - name_en
+      - name_fr
+    CodeRequestRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          default: fr
+      required:
+      - phone
+    CodeSession:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+        is_new_user:
+          type: boolean
+      required:
+      - access
+      - is_new_user
+      - refresh
+      - user
+    CodeVerifyRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          default: fr
+        code:
+          type: string
+          minLength: 1
+          pattern: ^\d{6}$
+      required:
+      - code
+      - phone
+    ConfirmationResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        confirmation_count:
+          type: integer
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityLevelEnum'
+          readOnly: true
+      required:
+      - confirmation_count
+      - id
+      - priority
+    Detail:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/EventTypeEnum'
+        note:
+          type: string
+          maxLength: 1000
+        actor:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - created_at
+      - id
+      - type
+    EventTypeEnum:
+      enum:
+      - created
+      - verified
+      - rejected
+      - assigned
+      - started
+      - resolved
+      - returned
+      - closed
+      - escalated
+      - grouped
+      - separated
+      type: string
+      description: |-
+        * `created` - Created
+        * `verified` - Verified
+        * `rejected` - Rejected
+        * `assigned` - Assigned
+        * `started` - Started
+        * `resolved` - Resolved
+        * `returned` - Returned to the team
+        * `closed` - Closed
+        * `escalated` - Escalated
+        * `grouped` - Grouped with another report
+        * `separated` - Separated from another report
+    GisFeatureCollectionEnum:
+      type: string
+      enum:
+      - FeatureCollection
+    GisFeatureEnum:
+      type: string
+      enum:
+      - Feature
+    Hotspot:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        reports:
+          type: integer
+        average_priority:
+          type: number
+          format: double
+      required:
+      - average_priority
+      - latitude
+      - longitude
+      - reports
+    LanguageEnum:
+      enum:
+      - fr
+      - ar
+      - en
+      type: string
+      description: |-
+        * `fr` - Français
+        * `ar` - العربية
+        * `en` - English
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    MergeRequest:
+      type: object
+      properties:
+        primary:
+          type: string
+          format: uuid
+      required:
+      - primary
+    NearbyReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategorySummary'
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          description: Empty until an operator has verified the report.
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+        distance:
+          type: integer
+          readOnly: true
+          description: Distance in metres
+        status:
+          $ref: '#/components/schemas/ReportStatusEnum'
+        confirmation_count:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        cover:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Empty until an operator has verified the report.
+        is_mine:
+          type: boolean
+          readOnly: true
+        is_confirmed_by_me:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - cover
+      - created_at
+      - description
+      - distance
+      - id
+      - is_confirmed_by_me
+      - is_mine
+      - latitude
+      - longitude
+    NoteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NotificationKindEnum'
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        report:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        read_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - kind
+      - message
+      - read_at
+      - reference
+      - report
+    NotificationKindEnum:
+      enum:
+      - report_verified
+      - report_rejected
+      - report_assigned
+      - report_started
+      - report_resolved
+      - team_assignment
+      - work_returned
+      - proof_submitted
+      - critical_report
+      - overdue_report
+      type: string
+      description: |-
+        * `report_verified` - Report verified
+        * `report_rejected` - Report rejected
+        * `report_assigned` - Report assigned
+        * `report_started` - Work started
+        * `report_resolved` - Report resolved
+        * `team_assignment` - New assignment for the team
+        * `work_returned` - Work returned to the team
+        * `proof_submitted` - Proof submitted
+        * `critical_report` - Critical report
+        * `overdue_report` - Overdue report
+    Overview:
+      type: object
+      properties:
+        total:
+          type: integer
+        open:
+          type: integer
+        overdue:
+          type: integer
+        escalated:
+          type: integer
+        duplicates:
+          type: integer
+        confirmations:
+          type: integer
+        average_resolution_hours:
+          type: number
+          format: double
+          nullable: true
+        on_time_rate:
+          type: number
+          format: double
+          nullable: true
+          description: Percentage from 0 to 100
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        by_priority:
+          type: object
+          additionalProperties:
+            type: integer
+        by_category:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryCount'
+      required:
+      - average_resolution_hours
+      - by_category
+      - by_priority
+      - by_status
+      - confirmations
+      - duplicates
+      - escalated
+      - on_time_rate
+      - open
+      - overdue
+      - total
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    PaginatedReportList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+    PaginatedStaffList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Staff'
+    PaginatedTeamList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
+    PasswordLoginRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - phone
+    PatchedCategoryRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        group:
+          $ref: '#/components/schemas/CategoryGroupEnum'
+        name_fr:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name_ar:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name_en:
+          type: string
+          minLength: 1
+          maxLength: 80
+        severity:
+          type: integer
+          maximum: 5
+          minimum: 1
+        response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        duplicate_radius:
+          type: integer
+          maximum: 1000
+          minimum: 0
+          description: Distance in metres
+        emergency_phone:
+          type: string
+          maxLength: 20
+        is_active:
+          type: boolean
+    PatchedStaffRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/StaffRoleEnum'
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        is_active:
+          type: boolean
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+    PatchedTeamRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        member_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+            writeOnly: true
+          writeOnly: true
+        is_active:
+          type: boolean
+    PatchedUserRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 20
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - id
+      - phone
+    PersonRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - phone
+    Photo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/PhotoKindEnum'
+        image:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - image
+    PhotoKindEnum:
+      enum:
+      - before
+      - after
+      type: string
+      description: |-
+        * `before` - Before
+        * `after` - After
+    PriorityLevelEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - Low
+        * `medium` - Medium
+        * `high` - High
+        * `critical` - Critical
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required:
+      - reason
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategorySummary'
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        people_in_danger:
+          type: boolean
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportStatusEnum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityLevelEnum'
+          readOnly: true
+        priority_score:
+          type: integer
+          readOnly: true
+        confirmation_count:
+          type: integer
+          readOnly: true
+        duplicate_of:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        escalated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cover:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address
+      - category
+      - closed_at
+      - confirmation_count
+      - cover
+      - created_at
+      - description
+      - due_at
+      - duplicate_of
+      - escalated_at
+      - id
+      - is_overdue
+      - latitude
+      - longitude
+      - people_in_danger
+      - priority
+      - priority_score
+      - reference
+      - resolved_at
+      - status
+    ReportCreateRequest:
+      type: object
+      properties:
+        category:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        address:
+          type: string
+          maxLength: 255
+        people_in_danger:
+          type: boolean
+          default: false
+        photos:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: Required unless the category is an emergency.
+          maxItems: 5
+        client_ref:
+          type: string
+          format: uuid
+          description: Identifier generated by the app so a retried upload is saved
+            only once.
+      required:
+      - category
+      - description
+      - latitude
+      - longitude
+    ReportDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategorySummary'
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        people_in_danger:
+          type: boolean
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportStatusEnum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityLevelEnum'
+          readOnly: true
+        priority_score:
+          type: integer
+          readOnly: true
+        confirmation_count:
+          type: integer
+          readOnly: true
+        duplicate_of:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        escalated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cover:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reporter:
+          allOf:
+          - $ref: '#/components/schemas/Person'
+          nullable: true
+          readOnly: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Photo'
+          readOnly: true
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+          readOnly: true
+        assignment:
+          allOf:
+          - $ref: '#/components/schemas/Assignment'
+          nullable: true
+          readOnly: true
+      required:
+      - address
+      - assignment
+      - category
+      - closed_at
+      - confirmation_count
+      - cover
+      - created_at
+      - description
+      - due_at
+      - duplicate_of
+      - escalated_at
+      - id
+      - is_overdue
+      - latitude
+      - longitude
+      - people_in_danger
+      - photos
+      - priority
+      - priority_score
+      - reference
+      - reporter
+      - resolved_at
+      - status
+      - timeline
+    ReportFeature:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/GisFeatureEnum'
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        geometry:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - Point
+            coordinates:
+              type: array
+              items:
+                type: number
+                format: float
+              example:
+              - 12.9721
+              - 77.5933
+              minItems: 2
+              maxItems: 3
+        properties:
+          type: object
+          properties:
+            reference:
+              type: string
+              readOnly: true
+            category:
+              type: string
+              readOnly: true
+            status:
+              enum:
+              - submitted
+              - verified
+              - assigned
+              - in_progress
+              - resolved
+              - closed
+              - rejected
+              type: string
+              description: |-
+                * `submitted` - Submitted
+                * `verified` - Verified
+                * `assigned` - Assigned
+                * `in_progress` - In progress
+                * `resolved` - Resolved
+                * `closed` - Closed
+                * `rejected` - Rejected
+            priority:
+              enum:
+              - low
+              - medium
+              - high
+              - critical
+              type: string
+              description: |-
+                * `low` - Low
+                * `medium` - Medium
+                * `high` - High
+                * `critical` - Critical
+            priority_score:
+              type: integer
+              maximum: 32767
+              minimum: 0
+            is_overdue:
+              type: boolean
+              readOnly: true
+            confirmation_count:
+              type: integer
+              maximum: 2147483647
+              minimum: 0
+            created_at:
+              type: string
+              format: date-time
+              readOnly: true
+    ReportFeatureList:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/GisFeatureCollectionEnum'
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportFeature'
+    ReportStatusEnum:
+      enum:
+      - submitted
+      - verified
+      - assigned
+      - in_progress
+      - resolved
+      - closed
+      - rejected
+      type: string
+      description: |-
+        * `submitted` - Submitted
+        * `verified` - Verified
+        * `assigned` - Assigned
+        * `in_progress` - In progress
+        * `resolved` - Resolved
+        * `closed` - Closed
+        * `rejected` - Rejected
+    ResolveRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 1000
+        photos:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: Photos taken after the work.
+          maxItems: 5
+          minItems: 1
+      required:
+      - photos
+    RoleEnum:
+      enum:
+      - citizen
+      - agent
+      - operator
+      - chief
+      type: string
+      description: |-
+        * `citizen` - Citizen
+        * `agent` - Field agent
+        * `operator` - Operator
+        * `chief` - Chief
+    Staff:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        phone:
+          type: string
+          maxLength: 30
+        full_name:
+          type: string
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/StaffRoleEnum'
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        is_active:
+          type: boolean
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - full_name
+      - id
+      - last_login
+      - phone
+      - role
+    StaffRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/StaffRoleEnum'
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        is_active:
+          type: boolean
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - full_name
+      - phone
+      - role
+    StaffRoleEnum:
+      enum:
+      - agent
+      - operator
+      - chief
+      type: string
+      description: |-
+        * `agent` - Field agent
+        * `operator` - Operator
+        * `chief` - Chief
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+          readOnly: true
+        is_active:
+          type: boolean
+        active_reports:
+          type: integer
+          readOnly: true
+          default: 0
+      required:
+      - active_reports
+      - id
+      - members
+      - name
+    TeamRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        member_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+            writeOnly: true
+          writeOnly: true
+        is_active:
+          type: boolean
+      required:
+      - name
+    TokenPair:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - refresh
+      - user
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Trend:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        created:
+          type: integer
+        resolved:
+          type: integer
+      required:
+      - created
+      - date
+      - resolved
+    UnreadCount:
+      type: object
+      properties:
+        unread:
+          type: integer
+      required:
+      - unread
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        full_name:
+          type: string
+          maxLength: 120
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - phone
+      - role
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+- name: Authentication
+  description: SMS code and password sign-in
+- name: Profile
+  description: Account of the signed-in user
+- name: Categories
+  description: Report types and their response rules
+- name: Reports
+  description: Creation, tracking and confirmation of reports
+- name: Workflow
+  description: Triage, dispatch and resolution
+- name: Teams
+  description: Field teams
+- name: Staff
+  description: Agent, operator and chief accounts
+- name: Notifications
+  description: In-app notifications
+- name: Statistics
+  description: Indicators for the web interface
