@@ -21,7 +21,3 @@ Django 5.2, Django REST Framework, PostgreSQL with PostGIS, JWT, OpenAPI 3 (drf-
 ```bash
 docker compose up --build
 ```
-
-```bash
-
-```
