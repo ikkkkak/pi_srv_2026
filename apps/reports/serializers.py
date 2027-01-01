@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
+from apps.accounts.models import User
 from apps.accounts.serializers import PersonSerializer
 from apps.common.fields import LatitudeField, LongitudeField
 from apps.operations.models import Team
@@ -268,15 +269,37 @@ class ReasonSerializer(serializers.Serializer):
 
 
 class AssignSerializer(serializers.Serializer):
-    team = serializers.PrimaryKeyRelatedField(queryset=Team.objects.filter(is_active=True))
+    team = serializers.PrimaryKeyRelatedField(
+        queryset=Team.objects.filter(is_active=True), required=False
+    )
+    leader = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role=User.Role.LEADER, is_active=True),
+        required=False,
+        help_text="Assigns the report to this team leader personally, instead of a whole team.",
+    )
     instructions = serializers.CharField(
         max_length=1000, required=False, allow_blank=True, default=""
     )
 
     def validate_team(self, team):
-        if not team.members.filter(is_active=True, role="agent").exists():
+        has_leader = team.leader is not None and team.leader.is_active
+        if not has_leader and not team.members.filter(is_active=True, role="agent").exists():
             raise serializers.ValidationError("This team has no active members.")
         return team
+
+    def validate_leader(self, leader):
+        if not Team.objects.filter(leader=leader, is_active=True).exists():
+            raise serializers.ValidationError("This person does not lead an active team.")
+        return leader
+
+    def validate(self, attrs):
+        if ("team" in attrs) == ("leader" in attrs):
+            raise serializers.ValidationError("Choose either a team or a team leader.")
+        leader = attrs.pop("leader", None)
+        if leader:
+            attrs["team"] = leader.led_team
+            attrs["assignee"] = leader
+        return attrs
 
 
 class ResolveSerializer(NoteSerializer):

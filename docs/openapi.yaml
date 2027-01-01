@@ -9,9 +9,12 @@ paths:
   /api/v1/auth/code/request/:
     post:
       operationId: auth_code_request_create
-      description: The response is the same whether or not the phone number has an
-        account.
-      summary: Send a sign-in code by SMS
+      description: 'The server generates a 6-digit code valid for 5 minutes and returns
+        it in `code`. Only its hash is stored, and a new code replaces the previous
+        one. A number can request one code per minute and five per hour. The response
+        is the same whether or not the phone number has an account. Team leaders,
+        operators and chiefs sign in with a password: their code is refused.'
+      summary: Get a sign-in code
       tags:
       - Authentication
       requestBody:
@@ -33,8 +36,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Detail'
+                $ref: '#/components/schemas/IssuedCode'
           description: ''
+        '400':
+          description: Invalid phone number or language
         '429':
           content:
             application/json:
@@ -44,8 +49,10 @@ paths:
   /api/v1/auth/code/verify/:
     post:
       operationId: auth_code_verify_create
-      description: Creates a citizen account on the first sign-in.
-      summary: Sign in with an SMS code
+      description: Checks the last code issued for the phone number and returns the
+        access tokens. A code works once and is blocked after five wrong attempts.
+        Creates a citizen account on the first sign-in.
+      summary: Sign in with a code
       tags:
       - Authentication
       requestBody:
@@ -69,10 +76,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeSession'
           description: ''
+        '400':
+          description: The code is invalid, expired or already used
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: Too many attempts
   /api/v1/auth/login/:
     post:
       operationId: auth_login_create
-      description: Reserved for operators and chiefs.
+      description: Reserved for team leaders, operators and chiefs.
       summary: Sign in to the web interface
       tags:
       - Authentication
@@ -437,10 +452,17 @@ paths:
   /api/v1/reports/:
     get:
       operationId: reports_list
-      description: Citizens see their own reports, agents also see the reports assigned
-        to their teams, operators and chiefs see everything.
+      description: Citizens see their own reports, agents and team leaders also see
+        the reports assigned to them, operators and chiefs see everything. With `assigned_to_me=true`,
+        add `is_open=true` for the current work or `is_open=false` for the past work.
       summary: List reports
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema:
+          type: boolean
+        description: Reports assigned to my team or to me. Combine with is_open for
+          past ones.
       - in: query
         name: bbox
         schema:
@@ -632,8 +654,10 @@ paths:
   /api/v1/reports/{id}/assign/:
     post:
       operationId: reports_assign_create
-      description: Operators and chiefs. Also used to move a report to another team.
-      summary: Assign a report to a team
+      description: Operators and chiefs. Send either `team` or `leader`. A report
+        assigned to a leader is not shown to the agents of the team. Also used to
+        move a report to another team.
+      summary: Assign a report to a team or a team leader
       parameters:
       - in: path
         name: id
@@ -655,7 +679,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/AssignRequest'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -857,7 +880,7 @@ paths:
   /api/v1/reports/{id}/resolve/:
     post:
       operationId: reports_resolve_create
-      description: Members of the assigned team.
+      description: Agents and leader of the assigned team.
       summary: Resolve a report with photo evidence
       parameters:
       - in: path
@@ -965,7 +988,7 @@ paths:
   /api/v1/reports/{id}/start/:
     post:
       operationId: reports_start_create
-      description: Members of the assigned team.
+      description: Agents and leader of the assigned team.
       summary: Start the work
       parameters:
       - in: path
@@ -1039,6 +1062,12 @@ paths:
       description: Main reports only, most urgent first, up to 2000.
       summary: Get reports as GeoJSON
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema:
+          type: boolean
+        description: Reports assigned to my team or to me. Combine with is_open for
+          past ones.
       - in: query
         name: bbox
         schema:
@@ -1243,10 +1272,12 @@ paths:
           - agent
           - chief
           - citizen
+          - leader
           - operator
         description: |-
           * `citizen` - Citizen
           * `agent` - Field agent
+          * `leader` - Team leader
           * `operator` - Operator
           * `chief` - Chief
       - name: search
@@ -1547,7 +1578,7 @@ paths:
           description: ''
     patch:
       operationId: teams_partial_update
-      summary: Update a team or its members
+      summary: Update a team, its leader or its members
       parameters:
       - in: path
         name: id
@@ -1578,6 +1609,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/Team'
           description: ''
+  /api/v1/users/:
+    get:
+      operationId: users_list
+      description: Citizens and staff, most recent first. Reserved for chiefs.
+      summary: List all user accounts
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: language
+        schema:
+          type: string
+          enum:
+          - ar
+          - en
+          - fr
+        description: |-
+          * `fr` - Français
+          * `ar` - العربية
+          * `en` - English
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - agent
+          - chief
+          - citizen
+          - leader
+          - operator
+        description: |-
+          * `citizen` - Citizen
+          * `agent` - Field agent
+          * `leader` - Team leader
+          * `operator` - Operator
+          * `chief` - Chief
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserAccountList'
+          description: ''
+  /api/v1/users/{id}/:
+    get:
+      operationId: users_retrieve
+      description: Reserved for chiefs.
+      summary: Get a user account
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - Users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccount'
+          description: ''
 components:
   schemas:
     AssignRequest:
@@ -1586,12 +1714,15 @@ components:
         team:
           type: string
           format: uuid
+        leader:
+          type: string
+          format: uuid
+          description: Assigns the report to this team leader personally, instead
+            of a whole team.
         instructions:
           type: string
           default: ''
           maxLength: 1000
-      required:
-      - team
     Assignment:
       type: object
       properties:
@@ -1606,6 +1737,12 @@ components:
         team_name:
           type: string
           readOnly: true
+        assignee:
+          allOf:
+          - $ref: '#/components/schemas/Person'
+          readOnly: true
+          nullable: true
+          description: Set when the report is assigned to the team leader personally.
         instructions:
           type: string
           readOnly: true
@@ -1614,6 +1751,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - assignee
       - created_at
       - id
       - instructions
@@ -1927,6 +2065,16 @@ components:
       - latitude
       - longitude
       - reports
+    IssuedCode:
+      type: object
+      properties:
+        detail:
+          type: string
+        code:
+          type: string
+      required:
+      - code
+      - detail
     LanguageEnum:
       enum:
       - fr
@@ -2222,6 +2370,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Team'
+    PaginatedUserAccountList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserAccount'
     PasswordLoginRequest:
       type: object
       properties:
@@ -2304,6 +2475,11 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        leader_id:
+          type: string
+          format: uuid
+          writeOnly: true
+          nullable: true
         member_ids:
           type: array
           items:
@@ -2803,12 +2979,14 @@ components:
       enum:
       - citizen
       - agent
+      - leader
       - operator
       - chief
       type: string
       description: |-
         * `citizen` - Citizen
         * `agent` - Field agent
+        * `leader` - Team leader
         * `operator` - Operator
         * `chief` - Chief
     Staff:
@@ -2874,11 +3052,13 @@ components:
     StaffRoleEnum:
       enum:
       - agent
+      - leader
       - operator
       - chief
       type: string
       description: |-
         * `agent` - Field agent
+        * `leader` - Team leader
         * `operator` - Operator
         * `chief` - Chief
     Team:
@@ -2891,6 +3071,10 @@ components:
         name:
           type: string
           maxLength: 80
+        leader:
+          allOf:
+          - $ref: '#/components/schemas/Person'
+          readOnly: true
         members:
           type: array
           items:
@@ -2905,6 +3089,7 @@ components:
       required:
       - active_reports
       - id
+      - leader
       - members
       - name
     TeamRequest:
@@ -2914,6 +3099,11 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        leader_id:
+          type: string
+          format: uuid
+          writeOnly: true
+          nullable: true
         member_ids:
           type: array
           items:
@@ -3006,6 +3196,48 @@ components:
       - id
       - phone
       - role
+    UserAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - full_name
+      - id
+      - is_active
+      - language
+      - last_login
+      - phone
+      - role
   securitySchemes:
     jwtAuth:
       type: http
@@ -3013,7 +3245,7 @@ components:
       bearerFormat: JWT
 tags:
 - name: Authentication
-  description: SMS code and password sign-in
+  description: Code and password sign-in
 - name: Profile
   description: Account of the signed-in user
 - name: Categories
@@ -3025,7 +3257,9 @@ tags:
 - name: Teams
   description: Field teams
 - name: Staff
-  description: Agent, operator and chief accounts
+  description: Agent, team leader, operator and chief accounts
+- name: Users
+  description: All accounts, citizens included
 - name: Notifications
   description: In-app notifications
 - name: Statistics

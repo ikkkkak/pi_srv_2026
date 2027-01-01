@@ -36,6 +36,10 @@ class ReportFilter(filters.FilterSet):
         field_name="duplicate_of", lookup_expr="isnull", exclude=True
     )
     mine = filters.BooleanFilter(method="filter_mine")
+    assigned_to_me = filters.BooleanFilter(
+        method="filter_assigned_to_me",
+        help_text="Reports assigned to my team or to me. Combine with is_open for past ones.",
+    )
     created_after = filters.IsoDateTimeFilter(field_name="created_at", lookup_expr="gte")
     created_before = filters.IsoDateTimeFilter(field_name="created_at", lookup_expr="lt")
     bbox = filters.CharFilter(method="filter_bbox", label="west,south,east,north")
@@ -59,6 +63,10 @@ class ReportFilter(filters.FilterSet):
     def filter_mine(self, queryset, name, value):
         user = self.request.user
         return queryset.filter(reporter=user) if value else queryset.exclude(reporter=user)
+
+    def filter_assigned_to_me(self, queryset, name, value):
+        assigned = Report.objects.assigned_to(self.request.user).values("pk")
+        return queryset.filter(pk__in=assigned) if value else queryset.exclude(pk__in=assigned)
 
     def filter_bbox(self, queryset, name, value):
         return queryset.filter(location__bboverlaps=parse_bbox(value))

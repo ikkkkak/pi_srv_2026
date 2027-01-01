@@ -16,10 +16,12 @@ from .serializers import (
     CodeRequestSerializer,
     CodeSessionSerializer,
     CodeVerifySerializer,
+    IssuedCodeSerializer,
     LogoutSerializer,
     PasswordLoginSerializer,
     StaffSerializer,
     TokenPairSerializer,
+    UserAccountSerializer,
     UserSerializer,
 )
 
@@ -32,19 +34,26 @@ class CodeRequestView(GenericAPIView):
 
     @extend_schema(
         tags=["Authentication"],
-        summary="Send a sign-in code by SMS",
-        description="The response is the same whether or not the phone number has an account.",
+        summary="Get a sign-in code",
+        description=(
+            "The server generates a 6-digit code valid for 5 minutes and returns it in `code`. "
+            "Only its hash is stored, and a new code replaces the previous one. "
+            "A number can request one code per minute and five per hour. "
+            "The response is the same whether or not the phone number has an account. "
+            "Team leaders, operators and chiefs sign in with a password: their code is refused."
+        ),
         responses={
-            202: DetailSerializer,
+            202: IssuedCodeSerializer,
+            400: OpenApiResponse(description="Invalid phone number or language"),
             429: OpenApiResponse(DetailSerializer, description="Too many codes requested"),
         },
     )
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.request_code(**serializer.validated_data)
+        code = services.request_code(**serializer.validated_data)
         return Response(
-            {"detail": "If this number can sign in, a code has been sent."},
+            {"detail": "Use this code to sign in.", "code": code},
             status=status.HTTP_202_ACCEPTED,
         )
 
@@ -57,9 +66,17 @@ class CodeVerifyView(GenericAPIView):
 
     @extend_schema(
         tags=["Authentication"],
-        summary="Sign in with an SMS code",
-        description="Creates a citizen account on the first sign-in.",
-        responses={200: CodeSessionSerializer},
+        summary="Sign in with a code",
+        description=(
+            "Checks the last code issued for the phone number and returns the access tokens. "
+            "A code works once and is blocked after five wrong attempts. "
+            "Creates a citizen account on the first sign-in."
+        ),
+        responses={
+            200: CodeSessionSerializer,
+            400: OpenApiResponse(description="The code is invalid, expired or already used"),
+            429: OpenApiResponse(DetailSerializer, description="Too many attempts"),
+        },
     )
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -78,7 +95,7 @@ class PasswordLoginView(GenericAPIView):
     @extend_schema(
         tags=["Authentication"],
         summary="Sign in to the web interface",
-        description="Reserved for operators and chiefs.",
+        description="Reserved for team leaders, operators and chiefs.",
         responses={200: TokenPairSerializer, 403: DetailSerializer},
     )
     def post(self, request):
@@ -145,5 +162,26 @@ class StaffViewSet(
     permission_classes = [IsChief]
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ["role", "is_active"]
+    search_fields = ["full_name", "phone"]
+    ordering_fields = ["full_name", "created_at", "last_login"]
+
+
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Users"],
+        summary="List all user accounts",
+        description="Citizens and staff, most recent first. Reserved for chiefs.",
+    ),
+    retrieve=extend_schema(
+        tags=["Users"],
+        summary="Get a user account",
+        description="Reserved for chiefs.",
+    ),
+)
+class UserViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = User.objects.all()
+    serializer_class = UserAccountSerializer
+    permission_classes = [IsChief]
+    filterset_fields = ["role", "is_active", "language"]
     search_fields = ["full_name", "phone"]
     ordering_fields = ["full_name", "created_at", "last_login"]

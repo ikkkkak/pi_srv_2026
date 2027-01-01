@@ -79,6 +79,7 @@ def test_supervisors_cannot_use_a_code(client_for, operator):
     response, code = request_code(client_for(), operator.phone)
     assert response.status_code == 202
     assert code is None
+    assert verify(client_for(), response.data["code"], operator.phone).status_code == 400
 
 
 def test_password_sign_in_is_reserved_for_supervisors(client_for, operator, agent):
@@ -133,3 +134,63 @@ def test_operator_account_needs_a_password(client_for, chief):
 def test_chief_cannot_disable_own_account(client_for, chief):
     url = f"/api/v1/staff/{chief.pk}/"
     assert client_for(chief).patch(url, {"is_active": False}).status_code == 400
+
+
+def test_code_sign_in_with_json(client_for):
+    client = client_for()
+    url = "/api/v1/auth/code/request/"
+    response = client.post(url, {"phone": PHONE, "language": "ar"}, format="json")
+    assert response.status_code == 202
+    code = re.search(r"\d{6}", MemorySMSBackend.outbox[-1][1]).group()
+    assert response.data["code"] == code
+    url = "/api/v1/auth/code/verify/"
+    session = client.post(url, {"phone": PHONE, "code": code}, format="json")
+    assert session.status_code == 200
+    assert session.data["access"] and session.data["refresh"]
+    assert client.post(url, {"phone": PHONE}, format="json").status_code == 400
+
+
+def test_only_the_last_code_works(client_for):
+    client = client_for()
+    _, first = request_code(client)
+    PhoneCode.objects.update(created_at=timezone.now() - timedelta(minutes=2))
+    _, last = request_code(client)
+    if first != last:
+        assert verify(client, first).status_code == 400
+    assert verify(client, last).status_code == 200
+
+
+def test_only_chiefs_list_users(client_for, chief, operator, leader, agent, citizen):
+    url = "/api/v1/users/"
+    assert client_for().get(url).status_code == 401
+    for user in (citizen, agent, leader, operator):
+        assert client_for(user).get(url).status_code == 403
+        assert client_for(user).get(f"{url}{chief.pk}/").status_code == 403
+    response = client_for(chief).get(url)
+    assert response.status_code == 200
+    assert response.data["count"] == 5
+    assert {user["role"] for user in response.data["results"]} == set(User.Role.values)
+    assert "password" not in response.data["results"][0]
+
+
+def test_users_can_be_filtered_and_searched(client_for, chief, operator, make_user):
+    aicha = make_user(full_name="Aicha")
+    make_user(full_name="Sidi", is_active=False)
+    client = client_for(chief)
+    url = "/api/v1/users/"
+    assert client.get(url, {"role": "citizen"}).data["count"] == 2
+    assert client.get(url, {"is_active": "false"}).data["count"] == 1
+    for search in ("aicha", aicha.phone):
+        results = client.get(url, {"search": search}).data["results"]
+        assert [user["id"] for user in results] == [str(aicha.pk)]
+    page = client.get(url, {"page_size": 1}).data
+    assert len(page["results"]) == 1
+    assert page["next"]
+
+
+def test_users_endpoint_is_read_only(client_for, chief, citizen):
+    client = client_for(chief)
+    url = f"/api/v1/users/{citizen.pk}/"
+    assert client.get(url).data["phone"] == citizen.phone
+    assert client.patch(url, {"role": "chief"}).status_code == 405
+    assert client.delete(url).status_code == 405

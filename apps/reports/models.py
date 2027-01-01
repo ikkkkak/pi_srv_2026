@@ -61,12 +61,17 @@ class ReportQuerySet(models.QuerySet):
         if user.supervises:
             return self
         own = Q(reporter=user)
-        if user.role == user.Role.AGENT:
-            from apps.operations.models import Assignment
-
-            assigned = Assignment.objects.filter(team__members=user, ended_at__isnull=True)
-            return self.filter(own | Q(pk__in=assigned.values("report")))
+        if user.role in (user.Role.AGENT, user.Role.LEADER):
+            return self.filter(own | Q(pk__in=self._assigned_ids(user)))
         return self.filter(own)
+
+    def assigned_to(self, user):
+        return self.filter(pk__in=self._assigned_ids(user))
+
+    def _assigned_ids(self, user):
+        from apps.operations.models import Assignment
+
+        return Assignment.objects.active_for(user).values("report")
 
 
 class Report(BaseModel):

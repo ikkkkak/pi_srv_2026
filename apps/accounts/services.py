@@ -53,10 +53,10 @@ def request_code(phone, language=User.Language.FRENCH):
             expires_at=now + settings.OTP_LIFETIME,
         )
     user = User.objects.filter(phone=phone).first()
-    if user and not (user.is_active and user.signs_in_with_code):
-        return
-    minutes = int(settings.OTP_LIFETIME.total_seconds() // 60)
-    send_sms(phone, CODE_MESSAGES[language].format(code=code, minutes=minutes))
+    if user is None or (user.is_active and user.signs_in_with_code):
+        minutes = int(settings.OTP_LIFETIME.total_seconds() // 60)
+        send_sms(phone, CODE_MESSAGES[language].format(code=code, minutes=minutes))
+    return code
 
 
 def _consume_code(phone, code):

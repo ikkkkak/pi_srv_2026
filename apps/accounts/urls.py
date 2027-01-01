@@ -5,6 +5,7 @@ from . import views
 
 router = SimpleRouter()
 router.register("staff", views.StaffViewSet, basename="staff")
+router.register("users", views.UserViewSet, basename="user")
 
 urlpatterns = [
     path("auth/code/request/", views.CodeRequestView.as_view(), name="code-request"),

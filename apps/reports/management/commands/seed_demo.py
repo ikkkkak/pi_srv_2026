@@ -58,7 +58,10 @@ class Command(BaseCommand):
             agent = self.create_user(
                 f"+2222200001{number}", f"Demo Agent {number + 1}", User.Role.AGENT
             )
-            team, _ = Team.objects.get_or_create(name=name)
+            leader = self.create_user(
+                f"+2222200002{number}", f"Demo Leader {number + 1}", User.Role.LEADER, password
+            )
+            team, _ = Team.objects.update_or_create(name=name, defaults={"leader": leader})
             team.members.add(agent)
             teams.append((team, agent))
         citizens = [
@@ -94,6 +97,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demonstration data created"))
         self.stdout.write(f"Chief:    {chief.phone}")
         self.stdout.write(f"Operator: {operator.phone}")
+        self.stdout.write(f"Leaders:  {', '.join(team.leader.phone for team, _ in teams)}")
         self.stdout.write(f"Agents:   {', '.join(agent.phone for _, agent in teams)}")
         self.stdout.write(f"Citizens: {citizens[0].phone} to {citizens[-1].phone}")
 

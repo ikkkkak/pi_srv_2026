@@ -25,7 +25,7 @@ def make_user(db):
     counter = iter(range(100, 999))
 
     def make(role=User.Role.CITIZEN, **fields):
-        password = PASSWORD if role in (User.Role.OPERATOR, User.Role.CHIEF) else None
+        password = PASSWORD if User(role=role).signs_in_with_password else None
         fields.setdefault("full_name", f"{role} user")
         return User.objects.create_user(f"+22222333{next(counter)}", password, role=role, **fields)
 
@@ -50,6 +50,11 @@ def chief(make_user):
 @pytest.fixture
 def agent(make_user):
     return make_user(User.Role.AGENT)
+
+
+@pytest.fixture
+def leader(make_user):
+    return make_user(User.Role.LEADER)
 
 
 @pytest.fixture

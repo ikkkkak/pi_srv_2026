@@ -19,5 +19,5 @@ class IsOperatorOrChief(HasRole):
     roles = (User.Role.OPERATOR, User.Role.CHIEF)
 
 
-class IsAgent(HasRole):
-    roles = (User.Role.AGENT,)
+class IsFieldStaff(HasRole):
+    roles = (User.Role.AGENT, User.Role.LEADER)

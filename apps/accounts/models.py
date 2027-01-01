@@ -11,6 +11,7 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         CITIZEN = "citizen", "Citizen"
         AGENT = "agent", "Field agent"
+        LEADER = "leader", "Team leader"
         OPERATOR = "operator", "Operator"
         CHIEF = "chief", "Chief"
 
@@ -42,8 +43,12 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
         return self.role in (self.Role.OPERATOR, self.Role.CHIEF)
 
     @property
+    def signs_in_with_password(self):
+        return self.supervises or self.role == self.Role.LEADER
+
+    @property
     def signs_in_with_code(self):
-        return self.role in (self.Role.CITIZEN, self.Role.AGENT)
+        return not self.signs_in_with_password
 
 
 class PhoneCode(models.Model):

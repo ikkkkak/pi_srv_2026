@@ -6,7 +6,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.common.permissions import IsAgent, IsChief, IsOperatorOrChief
+from apps.common.permissions import IsChief, IsFieldStaff, IsOperatorOrChief
 from apps.common.serializers import DetailSerializer
 from apps.operations import services as operations
 
@@ -84,8 +84,9 @@ class CategoryViewSet(
         tags=["Reports"],
         summary="List reports",
         description=(
-            "Citizens see their own reports, agents also see the reports assigned to their "
-            "teams, operators and chiefs see everything."
+            "Citizens see their own reports, agents and team leaders also see the reports "
+            "assigned to them, operators and chiefs see everything. With `assigned_to_me=true`, "
+            "add `is_open=true` for the current work or `is_open=false` for the past work."
         ),
     ),
     retrieve=extend_schema(tags=["Reports"], summary="Get a report with its photos and timeline"),
@@ -106,13 +107,13 @@ class ReportViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         "merge",
         "split",
     }
-    agent_actions = {"start", "resolve"}
+    field_actions = {"start", "resolve"}
 
     def get_permissions(self):
         if self.action in self.supervisor_actions:
             return [IsOperatorOrChief()]
-        if self.action in self.agent_actions:
-            return [IsAgent()]
+        if self.action in self.field_actions:
+            return [IsFieldStaff()]
         return [IsAuthenticated()]
 
     def get_throttles(self):
@@ -139,9 +140,11 @@ class ReportViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         return reports.select_related("reporter", "duplicate_of").prefetch_related(
             "events__actor",
             "assignments__team",
+            "assignments__assignee",
             "duplicate_of__photos",
             "duplicate_of__events__actor",
             "duplicate_of__assignments__team",
+            "duplicate_of__assignments__assignee",
         )
 
     def filter_queryset(self, queryset):
@@ -257,8 +260,9 @@ class ReportViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         return self.respond(operations.reject(self.get_object(), request.user, **data))
 
     @workflow_schema(
-        "Assign a report to a team",
-        "Operators and chiefs. Also used to move a report to another team.",
+        "Assign a report to a team or a team leader",
+        "Operators and chiefs. Send either `team` or `leader`. A report assigned to a leader is "
+        "not shown to the agents of the team. Also used to move a report to another team.",
         AssignSerializer,
     )
     @action(detail=True, methods=["post"])
@@ -266,14 +270,14 @@ class ReportViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         data = self.validated(AssignSerializer)
         return self.respond(operations.assign(self.get_object(), request.user, **data))
 
-    @workflow_schema("Start the work", "Members of the assigned team.", None)
+    @workflow_schema("Start the work", "Agents and leader of the assigned team.", None)
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):
         return self.respond(operations.start(self.get_object(), request.user))
 
     @workflow_schema(
         "Resolve a report with photo evidence",
-        "Members of the assigned team.",
+        "Agents and leader of the assigned team.",
         {"multipart/form-data": ResolveSerializer},
     )
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser, JSONParser])

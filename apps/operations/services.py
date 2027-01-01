@@ -55,19 +55,18 @@ def _apply(report, event, actor, note="", is_internal=False, **changes):
     return report
 
 
-def _active_team(report):
-    assignment = (
-        Assignment.objects.filter(report=report, ended_at__isnull=True)
-        .select_related("team")
-        .first()
-    )
-    return assignment.team if assignment else None
+def _assigned_people(assignment):
+    if assignment.assignee:
+        return [assignment.assignee]
+    people = list(assignment.team.members.all())
+    if assignment.team.leader:
+        people.append(assignment.team.leader)
+    return people
 
 
-def _require_team_member(report, user):
-    team = _active_team(report)
-    if team is None or not team.members.filter(pk=user.pk).exists():
-        raise PermissionDenied("This report is assigned to another team.")
+def _require_assigned(report, user):
+    if not Assignment.objects.active_for(user).filter(report=report).exists():
+        raise PermissionDenied("This report is not assigned to you or your team.")
 
 
 @transaction.atomic
@@ -88,15 +87,19 @@ def reject(report, actor, reason):
 
 
 @transaction.atomic
-def assign(report, actor, team, instructions=""):
+def assign(report, actor, team, instructions="", assignee=None):
     report = _lock_for(report, Event.ASSIGNED)
     first_assignment = not Assignment.objects.filter(report=report).exists()
     Assignment.objects.filter(report=report, ended_at__isnull=True).update(ended_at=timezone.now())
-    Assignment.objects.create(
-        report=report, team=team, assigned_by=actor, instructions=instructions
+    assignment = Assignment.objects.create(
+        report=report,
+        team=team,
+        assignee=assignee,
+        assigned_by=actor,
+        instructions=instructions,
     )
     _apply(report, Event.ASSIGNED, actor, team.name)
-    notify(team.members.all(), Kind.TEAM_ASSIGNMENT, report)
+    notify(_assigned_people(assignment), Kind.TEAM_ASSIGNMENT, report)
     if first_assignment:
         notify_reporters(report, Kind.REPORT_ASSIGNED)
     return report
@@ -105,7 +108,7 @@ def assign(report, actor, team, instructions=""):
 @transaction.atomic
 def start(report, actor):
     report = _lock_for(report, Event.STARTED)
-    _require_team_member(report, actor)
+    _require_assigned(report, actor)
     _apply(report, Event.STARTED, actor)
     notify_reporters(report, Kind.REPORT_STARTED)
     return report
@@ -114,7 +117,7 @@ def start(report, actor):
 @transaction.atomic
 def resolve(report, actor, photos, note=""):
     report = _lock_for(report, Event.RESOLVED)
-    _require_team_member(report, actor)
+    _require_assigned(report, actor)
     add_photos(report, photos, actor, kind=ReportPhoto.Kind.AFTER)
     _apply(report, Event.RESOLVED, actor, note, resolved_at=timezone.now())
     notify_supervisors(Kind.PROOF_SUBMITTED, report)
@@ -125,9 +128,9 @@ def resolve(report, actor, photos, note=""):
 def send_back(report, actor, reason):
     report = _lock_for(report, Event.RETURNED)
     _apply(report, Event.RETURNED, actor, reason, is_internal=True, resolved_at=None)
-    team = _active_team(report)
-    if team:
-        notify(team.members.all(), Kind.WORK_RETURNED, report)
+    assignment = Assignment.objects.filter(report=report, ended_at__isnull=True).first()
+    if assignment:
+        notify(_assigned_people(assignment), Kind.WORK_RETURNED, report)
     return report
 
 

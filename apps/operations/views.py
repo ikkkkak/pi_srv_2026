@@ -22,7 +22,9 @@ ACTIVE_REPORTS = Count(
     list=extend_schema(tags=["Teams"], summary="List teams and their workload"),
     retrieve=extend_schema(tags=["Teams"], summary="Get a team"),
     create=extend_schema(tags=["Teams"], summary="Create a team"),
-    partial_update=extend_schema(tags=["Teams"], summary="Update a team or its members"),
+    partial_update=extend_schema(
+        tags=["Teams"], summary="Update a team, its leader or its members"
+    ),
 )
 class TeamViewSet(
     mixins.ListModelMixin,
@@ -32,7 +34,8 @@ class TeamViewSet(
     viewsets.GenericViewSet,
 ):
     queryset = (
-        Team.objects.prefetch_related("members")
+        Team.objects.select_related("leader")
+        .prefetch_related("members")
         .annotate(active_reports=ACTIVE_REPORTS)
         .order_by("name")
     )
